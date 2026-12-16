@@ -2,12 +2,13 @@ name: Update prices
 
 on:
   schedule:
-    # 장 마감(16:00 ET = 20:00 UTC 서머타임 / 21:00 UTC 겨울) 직후부터 30분 간격 8회.
-    # GitHub 스케줄은 정각·30분에 몰려 수 시간씩 밀리므로 7분/37분처럼 어긋난 시각을 쓴다.
-    # 장중에 돌면 스크립트가 당일 봉을 버리므로 겨울철 20시대 실행도 안전하다.
-    - cron: "7,37 20-23 * * 1-5"
-    # 보조 실행: 한국 10:17 / 13:17 / 16:17 — 프리장(한국 17:00 서머타임 / 18:00 겨울) 전에 한 번 더 확인
-    - cron: "17 1,4,7 * * 2-6"
+    # GitHub drops or delays most scheduled runs (in Dec 2026 only ~2 of 11 slots a day ran),
+    # so slots are dense: every 20 minutes from the US close until 18:00 KST (09:00 UTC),
+    # at off-minutes (:07/:27/:47) because the :00/:30 marks are the most congested.
+    # Close is 16:00 ET = 20:00 UTC (summer) / 21:00 UTC (winter); a run during the
+    # session simply drops the unfinished day, so the 20:xx UTC winter slots are harmless.
+    - cron: "7,27,47 20-23 * * 1-5"   # US close -> 08:59 KST, Mon-Fri ET
+    - cron: "7,27,47 0-8 * * 2-6"     # 09:00 -> 17:59 KST, the following KST morning/afternoon
   workflow_dispatch:
 
 permissions:
@@ -34,4 +35,5 @@ jobs:
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
           git add prices.json
           git commit -m "Update prices"
+          git pull --rebase -X theirs origin main || true
           git push
