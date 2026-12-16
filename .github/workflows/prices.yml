@@ -9,6 +9,7 @@ on:
     # session simply drops the unfinished day, so the 20:xx UTC winter slots are harmless.
     - cron: "7,27,47 20-23 * * 1-5"   # US close -> 08:59 KST, Mon-Fri ET
     - cron: "7,27,47 0-8 * * 2-6"     # 09:00 -> 17:59 KST, the following KST morning/afternoon
+    - cron: "17 9-19 * * 2-6"         # hourly catch-up 18:17 KST -> next 04:17 KST if a day was still missed
   workflow_dispatch:
 
 permissions:
