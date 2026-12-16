@@ -127,11 +127,20 @@ def cnbc(t):
         "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol"
         f"?symbols={t}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json"))
     q = j["FormattedQuoteResult"]["FormattedQuote"][0]
-    # last_time like "2026-12-15T16:00:00.000-0500"; "last" stays the regular close in extended hours
-    lt = datetime.strptime(q["last_time"][:19] + q["last_time"][-5:], "%Y-%m-%dT%H:%M:%S%z").astimezone(NY)
-    if lt.time() < dtime(16, 0):
+    # last_time is either a full timestamp ("2026-12-15T16:00:00.000-0500") or just a date ("2026-12-15");
+    # "last" stays the regular-session close during extended hours
+    lt = str(q.get("last_time", ""))
+    m = re.match(r"(\d{4}-\d\d-\d\d)(?:T(\d\d):(\d\d))?", lt)
+    if not m:
         return {}
-    return {lt.strftime("%Y-%m-%d"): round(num(q["last"]), 4)}
+    d = m.group(1)
+    now = datetime.now(NY)
+    if m.group(2):
+        if (int(m.group(2)), int(m.group(3))) < (16, 0):
+            return {}
+    elif d == now.strftime("%Y-%m-%d") and now.time() < CLOSED_AFTER:
+        return {}  # date only and today's session not yet closed
+    return {d: round(num(q["last"]), 4)}
 
 
 def google(t, ex):
