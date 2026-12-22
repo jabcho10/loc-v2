@@ -236,6 +236,8 @@ nav a{white-space:nowrap}
     <div class="banner" id="banner" hidden></div>
   </header>
 
+  <section class="card" id="rsiSwitch" aria-label="QQQ 주간 RSI 스위치" hidden></section>
+
   <section>
     <div class="shead"><h2>현재 사이클 · 방어 장치</h2><span class="muted" id="guard-note"></span></div>
     <div class="guard" id="guard"></div>
@@ -729,5 +731,6 @@ fetch('prices.json?ts='+Math.floor(Date.now()/6e5),{cache:'no-store'}).then(r=>{
    const t=isDark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('locv2-theme',t)}catch(e){}
    sync()});}
 </script>
+<script src="rsi-switch.js"></script>
 </body>
 </html>
