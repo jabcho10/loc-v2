@@ -1,5 +1,6 @@
 /* QQQ 주간 RSI 스위치 지표 (order.html · usd-order.html 공용, tqqq-solid의 rsi-switch.js와 같은 계산)
- * - 주간 = 금요일에 끝나는 주의 마지막 종가. RSI(14, Wilder). 직전 완료 주 RSI ≥ 기준(50)이면 ON
+ * - 주간 = 금요일에 끝나는 주의 마지막 종가. RSI(14, Wilder). 직전 완료 주 RSI ≤ 기준(50)이면 ON
+ *   (tqqq-solid는 반대로 50 이상이 ON. RSI 값은 같고 ON 방향만 다르다)
  * - 참고 지표일 뿐 주문 계산에는 쓰지 않는다
  * - 시세는 prices.json의 QQQ. 휴장일 판정은 페이지의 isHoliday를 쓴다
  */
@@ -83,31 +84,31 @@
     let k = wk.length - 1;
     const prov = !done(wk[k]) ? wk[k] : null;      // 진행 중인 주 (잠정)
     if (prov) k--;
-    const cur = wk[k], on = cur.rsi >= TH, prevOn = wk[k - 1] && wk[k - 1].rsi >= TH;
+    const cur = wk[k], on = cur.rsi <= TH, prevOn = wk[k - 1] && wk[k - 1].rsi <= TH;
     const flip = wk[k - 1] && on !== prevOn;
     // 이번 주 금요일 종가가 얼마면 RSI가 기준과 같아지는지 (r = TH/(100−TH))
     //   오르는 경우 P* = 지난 주 종가 + (N−1)(r·AL − AG), 내리는 경우 P* = 지난 주 종가 − (N−1)(AG/r − AL)
     const r = TH / (100 - TH);
-    const pStar = on ? cur.close - (N - 1) * (cur.ag / r - cur.al) : cur.close + (N - 1) * (r * cur.al - cur.ag);
+    const pStar = on ? cur.close + (N - 1) * (r * cur.al - cur.ag) : cur.close - (N - 1) * (cur.ag / r - cur.al);
     const pct = pStar / cur.close - 1;
-    let seen = null; try { seen = localStorage.getItem('rsiSwitch.seen'); } catch (e) { /* 저장소 없음 */ }
+    let seen = null; try { seen = localStorage.getItem('locv2-rsi-seen'); } catch (e) { /* 저장소 없음 */ }
     const isNew = flip && seen !== cur.fri;
-    try { localStorage.setItem('rsiSwitch.seen', cur.fri); } catch (e) { /* 저장소 없음 */ }
+    try { localStorage.setItem('locv2-rsi-seen', cur.fri); } catch (e) { /* 저장소 없음 */ }
 
     // 다음 판정일: 진행 중인 주, 없으면 다음 주의 마지막 거래일
     const dl = lastDay(prov ? prov.fri : iso(Date.parse(cur.fri + 'T00:00:00Z') + 7 * 864e5));
     const nextLine = on
-      ? `${md(dl)} QQQ 종가가 <b>$${f2(pStar)}</b> 아래(${md(cur.last)} 대비 ${f1(pct * 100)}%)면 그다음 주 OFF`
-      : `${md(dl)} QQQ 종가가 <b>$${f2(pStar)}</b> 이상(${md(cur.last)} 대비 +${f1(pct * 100)}%)이면 그다음 주 ON`;
+      ? `${md(dl)} QQQ 종가가 <b>$${f2(pStar)}</b>를 넘으면(${md(cur.last)} 대비 +${f1(pct * 100)}%) 그다음 주 OFF`
+      : `${md(dl)} QQQ 종가가 <b>$${f2(pStar)}</b> 이하면(${md(cur.last)} 대비 ${f1(pct * 100)}%) 그다음 주 ON`;
     let provLine = '';
     if (prov) {
-      const pOn = prov.rsi >= TH;
+      const pOn = prov.rsi <= TH;
       provLine = `<div class="rs-line">진행 중인 주 잠정 (${md(prov.last)} 종가 $${f2(prov.close)} 기준): RSI <b>${f1(prov.rsi)}</b> → ${pOn ? 'ON' : 'OFF'} 쪽</div>`;
     }
     const list = wk.slice(Math.max(1, k - SHOW + 1), k + 1);
     if (prov) list.push(prov);
     const chips = list.slice(-SHOW).map((w, i, a) => {
-      const j = wk.indexOf(w), o = w.rsi >= TH, p = wk[j - 1] && wk[j - 1].rsi >= TH;
+      const j = wk.indexOf(w), o = w.rsi <= TH, p = wk[j - 1] && wk[j - 1].rsi <= TH;
       const cls = ['rs-wk', o ? 'on' : '', w === prov ? 'prov' : '', (wk[j - 1] && o !== p && w !== prov) ? 'flip' : ''].join(' ');
       return `<div class="${cls}" title="${w.fri} 주 RSI ${f1(w.rsi)}${w === prov ? ' (잠정)' : ''}"><div class="d">${md(w.fri)}${w === prov ? '*' : ''}</div><div class="v">${f1(w.rsi)}</div></div>`;
     }).join('');
@@ -122,13 +123,13 @@
   </summary>
   <div class="rs">
     <div>
-      <div class="rs-line">기준 ${TH} · ${cur.rsi >= TH ? '+' : '−'}${f1(Math.abs(cur.rsi - TH))} · ${md(cur.fri)} 주 마감 (QQQ $${f2(cur.close)}) 기준, ${TH} 이상이면 ON (다음 주 내내 유지)</div>
+      <div class="rs-line">기준 ${TH} · ${cur.rsi >= TH ? '+' : '−'}${f1(Math.abs(cur.rsi - TH))} · ${md(cur.fri)} 주 마감 (QQQ $${f2(cur.close)}) 기준, ${TH} 이하면 ON (다음 주 내내 유지)</div>
       <div class="rs-line">${nextLine}</div>
       ${provLine}
     </div>
     <div>
       <div class="rs-weeks" role="list" aria-label="최근 주간 RSI">${chips}</div>
-      <div class="rs-note">초록 = ON(≥${TH}), 테두리 = 그 주에 전환, 점선* = 진행 중인 주(잠정). 주 마지막 거래일 종가로 끊고 Wilder 방식으로 계산. <b>참고 지표이며 주문 계산에는 반영되지 않습니다.</b></div>
+      <div class="rs-note">초록 = ON(≤${TH}), 테두리 = 그 주에 전환, 점선* = 진행 중인 주(잠정). 주 마지막 거래일 종가로 끊고 Wilder 방식으로 계산. <b>참고 지표이며 주문 계산에는 반영되지 않습니다.</b></div>
     </div>
   </div>
 </details>`;
